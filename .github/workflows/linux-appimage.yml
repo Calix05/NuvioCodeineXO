@@ -17,10 +17,13 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository and submodules
-        uses: actions/checkout@v6
-        with:
-          submodules: recursive
+      - name: Checkout repository
+  uses: actions/checkout@v6
+
+- name: Initialize MPVKit submodule
+  run: |
+    git submodule sync -- MPVKit
+    git submodule update --init -- MPVKit
 
       - name: Install Linux build dependencies
         run: |
