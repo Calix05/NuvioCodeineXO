@@ -1,0 +1,79 @@
+
+name: Arch Linux Package Build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arch-package-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build Arch Linux x86_64 Package
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Build package inside Arch Linux
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/workspace" \
+            -w /workspace \
+            archlinux:latest \
+            bash -euc '
+              pacman -Syu --noconfirm --needed \
+                base-devel \
+                cmake \
+                git \
+                gtk3 \
+                gstreamer \
+                gst-plugins-base-libs \
+                jdk-openjdk \
+                libx11 \
+                libxcomposite \
+                libxext \
+                mpv \
+                patchelf \
+                pkgconf \
+                webkit2gtk-4.1
+
+              useradd -m builder
+              chown -R builder:builder /workspace
+
+              runuser -u builder -- \
+                makepkg --noconfirm --cleanbuild --clean --force
+            '
+
+      - name: Verify package
+        run: |
+          set -euo pipefail
+
+          mapfile -t PACKAGES < <(
+            find . -maxdepth 1 -type f \
+              -name 'nuviocodeinexo-*.pkg.tar.zst'
+          )
+
+          if [[ "${#PACKAGES[@]}" -ne 1 ]]; then
+            echo "Expected one Arch package, found ${#PACKAGES[@]}"
+            ls -la
+            exit 1
+          fi
+
+          ls -lh "${PACKAGES[0]}"
+
+      - name: Upload Arch package
+        uses: actions/upload-artifact@v7
+        with:
+          name: NuvioCodeineXO-Arch-Linux
+          path: nuviocodeinexo-*.pkg.tar.zst
+          if-no-files-found: error
+          retention-days: 14
