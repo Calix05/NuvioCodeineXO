@@ -1,6 +1,6 @@
 # NuvioCodeineXO — Linux
 
-\p align="center"   \<strong>A community-driven Linux packaging and compatibility effort for NuvioCodeineXO Desktop.\</strong> \</p>
+\<p align="center">   \<strong>A community-driven Linux packaging and compatibility effort for NuvioCodeineXO Desktop.\</strong> \</p>
 
 \<p align="center">   \<img src="[https://img.shields.io/badge/status-work%20in%20progress-orange](https://img.shields.io/badge/status-work%20in%20progress-orange)" alt="Work in Progress">   \<img src="[https://img.shields.io/badge/platform-Linux-blue](https://img.shields.io/badge/platform-Linux-blue)" alt="Linux">   \<img src="[https://img.shields.io/badge/build-GitHub%20Actions-black](https://img.shields.io/badge/build-GitHub%20Actions-black)" alt="GitHub Actions"> \</p>
 
