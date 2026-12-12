@@ -15,6 +15,9 @@ jobs:
   build:
     name: Build Linux x86_64 AppImage
     runs-on: ubuntu-latest
+    env:
+      NUVIO_SUPABASE_URL: ${{ secrets.NUVIO_SUPABASE_URL }}
+      NUVIO_SUPABASE_ANON_KEY: ${{ secrets.NUVIO_SUPABASE_ANON_KEY }}
 
     steps:
       - name: Checkout repository
