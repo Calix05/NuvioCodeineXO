@@ -4,10 +4,42 @@ An independent Linux packaging and compatibility project for [NuvioCodeineXO](ht
 
 ## Downloads
 
+Get the latest builds from [GitHub Releases](https://github.com/Calix05/NuvioCodeineXO/releases).
+
 - **AppImage** — portable Linux build.
 - **Arch package** — for Arch Linux and Arch-based distributions, including CachyOS.
 
-Linux builds are currently experimental. The Arch package has been tested on CachyOS, including successful sign-in. Other distributions may need additional testing.
+## Installation
+
+### AppImage
+
+1. Download the `.AppImage` file from Releases.
+2. Open a terminal in the download folder and make it executable:
+
+   ```bash
+   chmod +x NuvioCodeineXO-*.AppImage
+   ```
+
+3. Launch it:
+
+   ```bash
+   ./NuvioCodeineXO-*.AppImage
+   ```
+
+You can also enable **Allow executing file as program** in the file's Properties and then double-click it.
+
+### Arch package
+
+1. Download the `.pkg.tar.zst` file from Releases.
+2. Open a terminal in the download folder and install it:
+
+   ```bash
+   sudo pacman -U ./NuvioCodeineXO-*.pkg.tar.zst
+   ```
+
+## Compatibility
+
+Linux builds are experimental. Both the AppImage and Arch package have been tested on CachyOS, including successful launch and sign-in. Other distributions may need additional testing.
 
 ## Build
 
