@@ -1,0 +1,100 @@
+
+name: Linux AppImage Build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-appimage-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build Linux x86_64 AppImage
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository and submodules
+        uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - name: Install Linux build dependencies
+        run: |
+          bash ./scripts/linux/install-desktop-build-dependencies.sh zsync
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Prepare local configuration
+        run: |
+          touch local.properties
+
+      - name: Download and verify AppImage tool
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          TOOL_VERSION="1.9.1"
+          TOOL_SHA256="ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0"
+          TOOL="${RUNNER_TEMP}/appimagetool-x86_64.AppImage"
+
+          curl -fsSL -o "$TOOL" \
+            "https://github.com/AppImage/appimagetool/releases/download/${TOOL_VERSION}/appimagetool-x86_64.AppImage"
+
+          echo "${TOOL_SHA256}  ${TOOL}" | sha256sum --check -
+
+          chmod +x "$TOOL"
+          echo "APPIMAGETOOL=$TOOL" >> "$GITHUB_ENV"
+
+      - name: Build Linux AppImage
+        run: |
+          ./gradlew \
+            :composeApp:packageReleaseAppImage \
+            -Pcompose.desktop.packaging.checkJdkVendor=false \
+            --no-configuration-cache \
+            --no-daemon \
+            --stacktrace
+
+      - name: Verify generated AppImage
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          OUTPUT="composeApp/build/compose/release-appimages"
+
+          if [[ ! -d "$OUTPUT" ]]; then
+            echo "AppImage output directory not found."
+            find composeApp/build/compose -maxdepth 8 || true
+            exit 1
+          fi
+
+          mapfile -t FILES < <(
+            find "$OUTPUT" -maxdepth 1 -type f -name '*.AppImage'
+          )
+
+          if [[ "${#FILES[@]}" -ne 1 ]]; then
+            echo "Expected one AppImage, found ${#FILES[@]}"
+            ls -la "$OUTPUT"
+            exit 1
+          fi
+
+          chmod +x "${FILES[0]}"
+          ls -lh "${FILES[0]}"
+
+      - name: Upload AppImage artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: NuvioCodeineXO-Linux-AppImage
+          path: composeApp/build/compose/release-appimages/*.AppImage
+          if-no-files-found: error
+          retention-days: 14
