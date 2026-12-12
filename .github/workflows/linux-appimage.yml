@@ -18,12 +18,12 @@ jobs:
 
    steps:
       - name: Checkout repository
-  uses: actions/checkout@v6
+        uses: actions/checkout@v6
 
-- name: Initialize MPVKit submodule
-  run: |
-    git submodule sync -- MPVKit
-    git submodule update --init -- MPVKit
+      - name: Initialize MPVKit submodule
+        run: |
+          git submodule sync -- MPVKit
+          git submodule update --init -- MPVKit
 
       - name: Install Linux build dependencies
         run: |
