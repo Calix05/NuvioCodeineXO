@@ -16,7 +16,7 @@ jobs:
     name: Build Linux x86_64 AppImage
     runs-on: ubuntu-latest
 
-    steps:
+   steps:
       - name: Checkout repository
   uses: actions/checkout@v6
 
