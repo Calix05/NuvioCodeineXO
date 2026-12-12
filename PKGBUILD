@@ -30,7 +30,6 @@ makedepends=(
 source=("$pkgname::git+https://github.com/Calix05/NuvioCodeineXO.git#branch=main")
 sha256sums=('SKIP')
 
-_appdir="$srcdir/$pkgname/composeApp/build/compose/binaries/main-release/app/NuvioCodeineXO"
 
 prepare() {
   cd "$srcdir/$pkgname"
@@ -53,12 +52,21 @@ build() {
 }
 
 package() {
-  if [[ ! -d "$_appdir" ]]; then
-    error "Application bundle not found: $_appdir"
+  local appdir="$srcdir/$pkgname/composeApp/build/compose/binaries/main-release/app/NuvioCodeineXO"
+
+  echo "=== Checking application bundle ==="
+  echo "Looking in: $appdir"
+
+  if [[ ! -d "$appdir" ]]; then
+    echo "Application bundle not found."
+    echo "Available generated files:"
+    find "$srcdir/$pkgname/composeApp/build/compose/binaries/main-release/app" \
+      -maxdepth 3 -print || true
+    error "Application bundle not found"
   fi
 
   install -d "$pkgdir/opt/nuviocodeinexo"
-  cp -a "$_appdir/." "$pkgdir/opt/nuviocodeinexo/"
+  cp -a "$appdir/." "$pkgdir/opt/nuviocodeinexo/"
 
   install -Dm755 /dev/stdin "$pkgdir/usr/bin/nuviocodeinexo" <<'EOF'
 #!/bin/sh
@@ -66,7 +74,7 @@ exec /opt/nuviocodeinexo/bin/NuvioCodeineXO "$@"
 EOF
 
   install -Dm644 \
-    "$_appdir/lib/NuvioCodeineXO.png" \
+    "$appdir/lib/NuvioCodeineXO.png" \
     "$pkgdir/usr/share/pixmaps/nuviocodeinexo.png"
 
   install -Dm644 /dev/stdin \
