@@ -1,6 +1,6 @@
 # NuvioCodeineXO — Linux
 
-Community-maintained Linux packaging for [NuvioCodeineXO](https://github.com/CodeineXO/NuvioCodeineXO).
+An independent Linux packaging and compatibility project for [NuvioCodeineXO](https://github.com/CodeineXO/NuvioCodeineXO), maintained by an individual contributor and open to community contributions.
 
 ## Downloads
 
@@ -17,7 +17,7 @@ Builds are automated with GitHub Actions. See the [Actions](https://github.com/C
 
 Based on [CodeineXO/NuvioCodeineXO](https://github.com/CodeineXO/NuvioCodeineXO) and work from [NuvioMedia](https://github.com/NuvioMedia).
 
-This is an independent community project, not an official NuvioMedia release.
+This is an independent project, not an official NuvioMedia release.
 
 ## License
 
