@@ -59,21 +59,22 @@ jobs:
 
           mapfile -t PACKAGES < <(
             find . -maxdepth 1 -type f \
-              -name 'nuviocodeinexo-*.pkg.tar.zst'
+              -name 'nuviocodeinexo-[0-9]*-x86_64.pkg.tar.zst'
           )
 
           if [[ "${#PACKAGES[@]}" -ne 1 ]]; then
-            echo "Expected one Arch package, found ${#PACKAGES[@]}"
-            ls -la
+            echo "Expected one main Arch package, found ${#PACKAGES[@]}"
+            ls -lh
             exit 1
           fi
 
+          echo "Package built successfully:"
           ls -lh "${PACKAGES[0]}"
 
       - name: Upload Arch package
         uses: actions/upload-artifact@v7
         with:
           name: NuvioCodeineXO-Arch-Linux
-          path: nuviocodeinexo-*.pkg.tar.zst
+          path: nuviocodeinexo-[0-9]*-x86_64.pkg.tar.zst
           if-no-files-found: error
           retention-days: 14
