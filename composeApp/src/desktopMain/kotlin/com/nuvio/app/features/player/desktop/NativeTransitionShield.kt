@@ -66,6 +66,15 @@ internal class NativeTransitionShield private constructor(private val window: JW
          * there is nothing on screen to capture or the capture fails. Call on the EDT.
          */
         fun cover(component: Component): NativeTransitionShield? = runCatching {
+            // AWT screen capture is mediated by the desktop portal on Wayland and can trigger
+            // an interactive screen-sharing permission prompt. The transition shield is optional,
+            // so skip it there and let the native player reveal normally.
+            if (
+                System.getenv("XDG_SESSION_TYPE").equals("wayland", ignoreCase = true) ||
+                System.getenv("WAYLAND_DISPLAY") != null
+            ) {
+                return null
+            }
             val owner: Window = SwingUtilities.getWindowAncestor(component) ?: return null
             if (!owner.isShowing) return null
             val content: Component = (owner as? RootPaneContainer)?.contentPane ?: owner
