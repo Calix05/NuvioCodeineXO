@@ -87,7 +87,11 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.PaddingValues
 import com.nuvio.app.core.ui.NuvioLazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
+import com.nuvio.app.core.ui.nuvioConsumePointerEvents
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
@@ -648,14 +652,28 @@ internal fun MetaDetailsScreen(
                 Animatable(if (displayedMeta == null && carriedBackdrop != null) 0f else 1f)
             }
             val carriedBackdropRevealing by remember(carriedBackdropReveal) { derivedStateOf { carriedBackdropReveal.value < 1f } }
+            // A carried entry already fades its backdrop here, so the page-wide content reveal skips the backdrop:
+            // stacking both multiplied their slow starts and the overlay crept in late.
+            val carriedEntry = remember(carriedBackdropReveal) { carriedBackdropReveal.value < 1f }
             LaunchedEffect(carriedBackdropReveal, displayedMeta != null) {
                 if (displayedMeta != null && carriedBackdropReveal.value < 1f) {
-                    carriedBackdropReveal.animateTo(1f, tween(450, easing = FastOutSlowInEasing))
+                    // Decelerating so the change shows on the first frame, even behind the heavy first composition.
+                    carriedBackdropReveal.animateTo(1f, tween(300, easing = NuvioTokens.Motion.decelerate))
                 }
             }
             val carriedRevealModifier = Modifier.graphicsLayer { alpha = carriedBackdropReveal.value }
             if (carriedBackdrop != null && (displayedMeta == null || carriedBackdropRevealing)) {
-                PersistentHeroBackdrop(carriedBackdrop, Modifier.matchParentSize())
+                BoxWithConstraints(Modifier.matchParentSize()) {
+                    // Same layout test as the loaded page: the enhanced stage takes its flat overlay with the
+                    // navigation fade instead of waiting for meta, so meta's arrival swaps like for like.
+                    val enhancedStage = ((isDesktop && maxWidth >= 1000.dp) || maxWidth >= 720.dp) &&
+                        metaScreenSettingsUiState.episodeCardStyle == MetaEpisodeCardStyle.Enhanced
+                    if (enhancedStage) {
+                        com.nuvio.app.features.details.components.EnhancedCarriedBackdrop(carriedBackdrop, Modifier.fillMaxSize())
+                    } else {
+                        PersistentHeroBackdrop(carriedBackdrop, Modifier.fillMaxSize())
+                    }
+                }
             }
             when {
             displayedMeta == null && requestState?.errorMessage == null -> {
@@ -1631,7 +1649,7 @@ internal fun MetaDetailsScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .detailsContentReveal(metaScreenSettingsUiState.posterTransitionEnabled),
+                            .detailsContentReveal(metaScreenSettingsUiState.posterTransitionEnabled && !carriedEntry),
                     ) {
                         if (useTabletLayout) {
                             TabletDetailBackdrop(
@@ -1658,7 +1676,11 @@ internal fun MetaDetailsScreen(
                                     heroTrailerFinished = true
                                 },
                             )
-                        } else when (backgroundMode) {
+                        } else if (!useDesktopDetailLayout && !useEnhancedLayout) when (backgroundMode) {
+                            // The desktop backdrop below paints its own opaque page, so these layers are never seen
+                            // once settled. During a carried hero's reveal they fade as a separate layer under the
+                            // half-faded backdrop, and the dominant-colour one popping in 250 ms after meta dims the
+                            // whole screen before the backdrop catches up.
                             MetaScreenBackgroundMode.Normal -> {
                                 Box(
                                     modifier = Modifier
@@ -1790,10 +1812,10 @@ internal fun MetaDetailsScreen(
                         val detailContent: LazyListScope.() -> Unit = {
                             if (useEnhancedLayout) {
                                 val isMainLens = enhancedLens == EnhancedDetailLens.Main
-                                item(
-                                    key = "detail-enhanced-top",
-                                    contentType = "detail-enhanced-top",
-                                ) {
+                                val enhancedTop: @Composable LazyItemScope.() -> Unit = {
+                                    Box(modifier = Modifier.fillMaxWidth()) {
+                                    // Pinned on other lenses: clicks on the header never reach the content scrolled under it.
+                                    if (!isMainLens) Box(modifier = Modifier.matchParentSize().nuvioConsumePointerEvents())
                                     Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -1953,16 +1975,37 @@ internal fun MetaDetailsScreen(
                                             }
                                         }
                                     }
+                                    }
+                                }
+                                if (isMainLens) {
+                                    item(key = "detail-enhanced-top", contentType = "detail-enhanced-top", content = enhancedTop)
+                                } else {
+                                    // Other lenses keep the compact hero and tabs pinned while their content scrolls.
+                                    stickyHeader(key = "detail-enhanced-top", contentType = "detail-enhanced-top") { enhancedTop() }
                                 }
                                 if (!isMainLens) {
+                                    val lensItemKey = "detail-enhanced-lens-${enhancedLens.name}"
                                     item(
-                                        key = "detail-enhanced-lens-${enhancedLens.name}",
+                                        key = lensItemKey,
                                         contentType = "detail-enhanced-lens",
                                     ) {
                                         // Content rises in on each lens switch, the way the hero cross-fades above it.
                                         val reveal = remember { Animatable(0f) }
                                         LaunchedEffect(Unit) { reveal.animateTo(1f, tween(320, easing = LinearOutSlowInEasing)) }
+                                        // The pinned header has no fill over the artwork, so content is cut off at its bottom edge.
+                                        val clipUnderHeader = Modifier.drawWithContent {
+                                            val items = listState.layoutInfo.visibleItemsInfo
+                                            val header = items.firstOrNull { it.key == "detail-enhanced-top" }
+                                            val self = items.firstOrNull { it.key == lensItemKey }
+                                            val clipTop = if (header != null && self != null) {
+                                                (header.offset + header.size - self.offset).coerceAtLeast(0).toFloat()
+                                            } else {
+                                                0f
+                                            }
+                                            if (clipTop <= 0f) drawContent() else clipRect(top = clipTop) { this@drawWithContent.drawContent() }
+                                        }
                                         DetailSectionContainer(
+                                            modifier = clipUnderHeader,
                                             startPadding = desktopPageHorizontalPadding + sidebarContentInset,
                                             endPadding = desktopPageHorizontalPadding,
                                             contentMaxWidth = Dp.Unspecified,
@@ -2388,7 +2431,8 @@ internal fun MetaDetailsScreen(
                         }
                         CompositionLocalProvider(LocalOnBackdrop provides backgroundMode.usesBackdropBackground) {
                             Box(
-                                Modifier.fillMaxSize().zIndex(1f).then(cinemaUiModifier),
+                                Modifier.fillMaxSize().zIndex(1f).then(cinemaUiModifier)
+                                    .detailsContentReveal(metaScreenSettingsUiState.posterTransitionEnabled && carriedEntry),
                             ) {
                                 CompositionLocalProvider(
                                     LocalSeasonPosterPreview provides seasonPreviewController,
@@ -3473,10 +3517,11 @@ private fun DetailSectionContainer(
     endPadding: Dp = horizontalPadding,
     contentMaxWidth: Dp,
     bottomPadding: Dp = 20.dp,
+    modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(start = startPadding, end = endPadding)
             .padding(bottom = bottomPadding),

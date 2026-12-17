@@ -10,7 +10,7 @@ import com.nuvio.app.core.ui.TrailerVolumeControl
 import com.nuvio.app.core.ui.remoteNavigationTarget
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -44,13 +44,18 @@ import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CheckCircleOutline
 import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
@@ -99,10 +104,14 @@ import com.nuvio.app.core.format.formatReleaseDateForDisplay
 import nuvio.composeapp.generated.resources.streams_episode_badge
 import kotlin.math.roundToInt
 import com.nuvio.app.features.details.formatRuntimeForDisplay
+import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.detail_logo_content_description
 import nuvio.composeapp.generated.resources.hero_add_to_library
 import nuvio.composeapp.generated.resources.hero_mark_unwatched
+import nuvio.composeapp.generated.resources.media_movie
+import nuvio.composeapp.generated.resources.media_series
+import nuvio.composeapp.generated.resources.media_tv
 import nuvio.composeapp.generated.resources.playback_unavailable
 import nuvio.composeapp.generated.resources.random_episode_title
 import nuvio.composeapp.generated.resources.shuffle_stop
@@ -118,6 +127,28 @@ private const val EnhancedDetailArtworkScrimAlpha = 0.60f
 // Lens pages push the stage back: artwork blurs to this radius and gains this much extra scrim.
 private const val EnhancedLensBlurRadiusDp = 28f
 private const val EnhancedLensExtraScrimAlpha = 0.18f
+
+/**
+ * The enhanced stage drawn from a carried hero's artwork while meta loads: same crop and flat scrim as
+ * [DesktopDetailBackdrop] with removeSideFade, so the overlay is in place before anything else arrives.
+ */
+@Composable
+internal fun EnhancedCarriedBackdrop(artwork: Painter, modifier: Modifier = Modifier) {
+    Box(modifier.navigationGlassSource(zIndex = -1f).background(MaterialTheme.colorScheme.background)) {
+        Image(
+            painter = artwork,
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize().navigationGlassSource(),
+            alignment = BiasAlignment(0f, DesktopBackdropVerticalBias),
+            contentScale = ContentScale.Crop,
+        )
+        Box(
+            Modifier.fillMaxSize()
+                .navigationGlassSource(zIndex = 0.5f)
+                .background(Color.Black.copy(alpha = EnhancedDetailArtworkScrimAlpha)),
+        )
+    }
+}
 
 @Composable
 internal fun EnhancedDetailPage(
@@ -249,22 +280,10 @@ fun DesktopDetailBackdrop(
         }
 
         // Enhanced: the highlighted episode's still takes over the stage while the rail has focus.
-        Crossfade(
-            targetState = highlightImageUrl,
-            animationSpec = tween(durationMillis = NuvioTokens.Motion.sheetEnterMillis),
+        HighlightBackdropStack(
+            url = highlightImageUrl,
             modifier = artworkModifier.navigationGlassSource(zIndex = 0.3f, enabled = enableGlassSource),
-            label = "desktop_detail_highlight_backdrop",
-        ) { url ->
-            if (url != null) {
-                AsyncImage(
-                    model = rememberArtworkRequest(url, ArtworkRole.Backdrop),
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                    alignment = BiasAlignment(0f, DesktopBackdropVerticalBias),
-                    contentScale = ContentScale.Crop,
-                )
-            }
-        }
+        )
 
         if (removeSideFade) {
             Box(
@@ -432,9 +451,9 @@ fun DesktopDetailHero(
                         Spacer(modifier = Modifier.height(if (compact) space.s12 else space.s20))
                         DesktopHeroMetaRow(
                             meta = meta,
-                            showOverallRatings = showOverallRatings && !isMdbListActive,
-                            externalRatings = if (isEnhanced && isMdbListActive) meta.externalRatings else emptyList(),
-                            ratingsOnNewLine = isEnhanced,
+                            showOverallRatings = showOverallRatings && !isMdbListActive && !isEnhanced,
+                            externalRatings = emptyList(),
+                            factsLine = isEnhanced,
                         )
                         if (!isEnhanced && isMdbListActive && meta.externalRatings.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(if (compact) space.s8 else space.s12))
@@ -473,6 +492,29 @@ fun DesktopDetailHero(
                                 ),
                                 color = colorScheme.onSurface,
                             )
+                        }
+                        if (isEnhanced) {
+                            val stripExternal = if (isMdbListActive) meta.externalRatings else emptyList()
+                            val stripImdb = meta.imdbRating
+                                ?.takeIf { raw -> raw.toDoubleOrNull()?.let { it > 0.0 } == true }
+                                ?.takeIf { showOverallRatings && !isMdbListActive }
+                            if (stripExternal.isNotEmpty() || stripImdb != null) {
+                                Spacer(modifier = Modifier.height(if (compact) space.s10 else space.s16))
+                                HorizontalDivider(
+                                    modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(),
+                                    thickness = NuvioTokens.Border.thin,
+                                    color = colorScheme.onBackground.copy(alpha = 0.14f),
+                                )
+                                Spacer(modifier = Modifier.height(if (compact) space.s8 else space.s12))
+                                DesktopHeroMetaRow(
+                                    metaItems = emptyList(),
+                                    ageRating = null,
+                                    imdbRating = stripImdb,
+                                    imdbId = meta.imdbId ?: meta.id,
+                                    externalRatings = stripExternal,
+                                    modifier = Modifier.widthIn(max = 520.dp),
+                                )
+                            }
                         }
                     }
                 }
@@ -621,6 +663,60 @@ internal fun EnhancedLensHeaderActions(
     )
 }
 
+/**
+ * Episode stills stacked over the series backdrop. A new still fades in on top only once it has loaded,
+ * while the previous one stays fully opaque underneath, so moving between episodes never lets the series
+ * backdrop show through. Only leaving the rail (null url) fades the whole stack out.
+ */
+@Composable
+private fun HighlightBackdropStack(url: String?, modifier: Modifier) {
+    val layers = remember { mutableStateListOf<String>() }
+    val stackAlpha = remember { Animatable(1f) }
+    val fade = tween<Float>(durationMillis = NuvioTokens.Motion.sheetEnterMillis)
+    LaunchedEffect(url) {
+        if (url == null) {
+            if (layers.isEmpty()) return@LaunchedEffect
+            stackAlpha.animateTo(0f, fade)
+            layers.clear()
+            stackAlpha.snapTo(1f)
+        } else {
+            // Back on the rail mid fade-out: don't resurface stale stills under the new one.
+            if (stackAlpha.value < 1f) layers.retainAll { it == url }
+            layers.remove(url)
+            layers.add(url)
+            stackAlpha.animateTo(1f, fade)
+        }
+    }
+    // Once a still covers the stage, the ones beneath it are hidden and can go.
+    fun dropBelow(layerUrl: String) {
+        val index = layers.indexOf(layerUrl)
+        repeat(index.coerceAtLeast(0)) { layers.removeAt(0) }
+    }
+    Box(modifier.graphicsLayer { alpha = stackAlpha.value }) {
+        layers.forEach { layerUrl ->
+            key(layerUrl) {
+                val layerAlpha = remember { Animatable(0f) }
+                val scope = rememberCoroutineScope()
+                AsyncImage(
+                    model = rememberArtworkRequest(layerUrl, ArtworkRole.Backdrop),
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize().graphicsLayer { alpha = layerAlpha.value },
+                    alignment = BiasAlignment(0f, DesktopBackdropVerticalBias),
+                    contentScale = ContentScale.Crop,
+                    onSuccess = {
+                        scope.launch {
+                            layerAlpha.animateTo(1f, fade)
+                            dropBelow(layerUrl)
+                        }
+                    },
+                    // No still for this episode: fall back to the series backdrop.
+                    onError = { dropBelow(layerUrl) },
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun DesktopHeroEpisodeInfo(
     episode: MetaVideo,
@@ -691,24 +787,64 @@ private fun DesktopHeroMetaRow(
     meta: MetaDetails,
     showOverallRatings: Boolean,
     externalRatings: List<MetaExternalRating>,
-    ratingsOnNewLine: Boolean = false,
+    factsLine: Boolean = false,
 ) {
-    val metaItems = buildList {
-        desktopYearLabel(meta)?.let(::add)
-        desktopSeasonCountLabel(meta)?.let(::add)
-        formatRuntimeForDisplay(meta.runtime)?.let(::add)
+    val isSeries = meta.type.trim().lowercase().let { it == "series" || it == "tv" }
+    val typeLabel = when (meta.type.trim().lowercase()) {
+        "movie" -> stringResource(Res.string.media_movie)
+        "series" -> stringResource(Res.string.media_series)
+        "tv" -> stringResource(Res.string.media_tv)
+        else -> meta.type.replaceFirstChar(Char::uppercase)
     }
     val validImdbRating = meta.imdbRating
         ?.takeIf { raw -> raw.toDoubleOrNull()?.let { it > 0.0 } == true }
     val ratingMedia = remember(meta) { meta.ratingReference() }
     val ratingState by rememberRatingState(ratingMedia)
+    if (factsLine) {
+        // Year · seasons (series) or runtime (movies) · type, then the age-rating badge; genres get their own line.
+        val facts = listOfNotNull(
+            desktopYearRangeLabel(meta, isSeries),
+            if (isSeries) desktopSeasonCountLabel(meta) else formatRuntimeForDisplay(meta.runtime),
+            typeLabel.takeIf { it.isNotBlank() },
+        ).joinToString(" • ")
+        val contentColor = MaterialTheme.colorScheme.onBackground
+        Row(
+            modifier = Modifier.heightIn(min = metaBadgeHeight()),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s10),
+        ) {
+            if (facts.isNotBlank()) {
+                Text(
+                    text = facts,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontSize = NuvioTokens.Type.bodyLg,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = NuvioTokens.LetterSpacing.none,
+                    ),
+                    color = contentColor,
+                    maxLines = 1,
+                )
+            }
+            meta.ageRating?.trim()?.takeIf { it.isNotBlank() }?.let {
+                DetailHeroMetaBadge(text = it, contentColor = contentColor)
+            }
+            if (ratingState.isAvailable) {
+                DetailRating(media = ratingMedia, title = meta.name, state = ratingState)
+            }
+        }
+        return
+    }
+    val metaItems = buildList {
+        desktopYearLabel(meta)?.let(::add)
+        desktopSeasonCountLabel(meta)?.let(::add)
+        formatRuntimeForDisplay(meta.runtime)?.let(::add)
+    }
     DesktopHeroMetaRow(
         metaItems = metaItems,
         ageRating = meta.ageRating,
         imdbRating = validImdbRating.takeIf { showOverallRatings },
         imdbId = meta.imdbId ?: meta.id,
         externalRatings = externalRatings,
-        ratingsOnNewLine = ratingsOnNewLine,
         trailingContent = {
             if (ratingState.isAvailable) {
                 DetailRating(
@@ -730,12 +866,10 @@ internal fun DesktopHeroMetaRow(
     modifier: Modifier = Modifier,
     externalRatings: List<MetaExternalRating> = emptyList(),
     trailingContent: @Composable () -> Unit = {},
-    ratingsOnNewLine: Boolean = false,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val space = NuvioTokens.Space
     val opacity = NuvioTokens.Opacity
-    val hasRatings = externalRatings.isNotEmpty() || imdbRating != null
     val ratings: @Composable () -> Unit = {
         if (externalRatings.isNotEmpty()) {
             DetailRatingsRow(ratings = externalRatings, imdbId = imdbId)
@@ -757,18 +891,6 @@ internal fun DesktopHeroMetaRow(
                 )
             }
         }
-    }
-    if (ratingsOnNewLine && hasRatings) {
-        Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(space.s10)) {
-            DesktopHeroMetaRow(
-                metaItems = metaItems,
-                ageRating = ageRating,
-                imdbRating = null,
-                trailingContent = trailingContent,
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) { ratings() }
-        }
-        return
     }
     Row(
         modifier = modifier,
