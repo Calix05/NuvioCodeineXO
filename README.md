@@ -49,6 +49,8 @@ Builds are automated with GitHub Actions. See the [Actions](https://github.com/C
 
 Based on [CodeineXO/NuvioCodeineXO](https://github.com/CodeineXO/NuvioCodeineXO) and work from [NuvioMedia](https://github.com/NuvioMedia).
 
+Development assistance: **OpenAI ChatGPT (GPT-6)** — architecture guidance, troubleshooting, debugging, code review, and release preparation.
+
 This is an independent project, not an official NuvioMedia release.
 
 ## License
