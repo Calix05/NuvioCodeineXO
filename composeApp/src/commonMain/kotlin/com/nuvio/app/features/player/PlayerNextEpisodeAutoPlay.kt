@@ -320,7 +320,7 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
 }
 
 /**
- * Starts searching for the next episode's sources shortly before the next episode card appears.
+ * Starts searching for the next episode's sources right after the current episode starts playing.
  * Runs again whenever the episode streams state no longer holds that search (it was cleared by a
  * panel, cancelled by a source switch, or the episode changed), so each episode gets its preload.
  */
@@ -330,29 +330,10 @@ internal fun PlayerScreenRuntime.preloadNextEpisodeSourcesIfDue() {
     // The episodes panel shares the episode streams state; never replace what it shows.
     if (episodeStreamsPanelState.showStreams || nextEpisodeAutoPlaySearching) return
     if (playbackSnapshotKey != activePlaybackKey || playbackSnapshot.isLoading ||
+        playbackSnapshot.isOpening || !playbackSnapshot.isPlaying ||
         !initialSeekApplied || isScrubbingTimeline || errorMessage != null ||
         isShortPlaceholderDuration(playbackSnapshot.durationMs)
     ) return
-
-    val preloadLeadMs = maxOf(playerSettingsUiState.streamAutoPlayTimeoutSeconds.toLong() * 1_000L, 10_000L)
-        .coerceAtMost(30_000L)
-    val dueByCard = PlayerNextEpisodeRules.shouldShowNextEpisodeCard(
-        positionMs = playbackSnapshot.positionMs + preloadLeadMs,
-        durationMs = playbackSnapshot.durationMs,
-        skipIntervals = skipIntervals,
-        thresholdMode = playerSettingsUiState.nextEpisodeThresholdMode,
-        thresholdPercent = playerSettingsUiState.nextEpisodeThresholdPercent,
-        thresholdMinutesBeforeEnd = playerSettingsUiState.nextEpisodeThresholdMinutesBeforeEnd,
-    )
-    val dueByEnd = playbackSnapshot.durationMs > 0L &&
-        (playbackSnapshot.durationMs - playbackSnapshot.positionMs) <= preloadLeadMs
-    val postCreditsSkipStartMs = PlayerNextEpisodeRules.postCreditsSkipStartMs(
-        skipIntervals = skipIntervals,
-        durationMs = playbackSnapshot.durationMs,
-    )
-    val dueByPostCreditsSkip = postCreditsSkipStartMs != null &&
-        playbackSnapshot.positionMs + preloadLeadMs >= postCreditsSkipStartMs
-    if (!dueByCard && !dueByEnd && !dueByPostCreditsSkip) return
 
     val type = contentType ?: parentMetaType
     if (PlayerStreamsRepository.hasEpisodeStreamsFor(type, nextEp.videoId, nextEp.season, nextEp.episode)) return
