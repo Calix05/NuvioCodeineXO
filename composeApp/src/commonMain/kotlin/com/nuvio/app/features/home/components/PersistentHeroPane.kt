@@ -3,6 +3,7 @@ package com.nuvio.app.features.home.components
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
@@ -12,6 +13,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.ScrollableState
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -236,6 +239,7 @@ internal fun PersistentHeroPane(
     startInset: Dp = 0.dp,
     showInitialPreview: Boolean = false,
     initialPreview: MetaPreview? = null,
+    hasRowHeader: Boolean = true,
     header: (@Composable () -> Unit)? = null,
     rail: (@Composable (maxHeight: Dp) -> Unit)? = null,
     content: @Composable () -> Unit,
@@ -330,11 +334,13 @@ internal fun PersistentHeroPane(
     }
     BoxWithConstraints(modifier.fillMaxSize().nuvioVerticalMouseWheelScroll(rowScrollState, rowAnchors = anchors)) {
         var headerHeight by remember { mutableStateOf(0.dp) }
+        val fallbackRowReserve = persistentHeroRowReserve(hasRowHeader = hasRowHeader)
+        val rowReserve = rememberVisibleRowHeight(rowScrollState, fallback = fallbackRowReserve)
         val heroHeight = persistentHeroHeight(
             maxHeight,
             topInset,
             hasHeader = header != null,
-            rowReserve = persistentHeroRowReserve(),
+            rowReserve = rowReserve,
             headerHeight = headerHeight,
         )
         val railEndInset = fullscreenActionHorizontalInsetForWidth(maxWidth.value)
@@ -582,7 +588,7 @@ internal fun PersistentHeroPane(
                     )
                 }
             }
-            Box(Modifier.fillMaxWidth().weight(1f)) {
+            Box(Modifier.fillMaxWidth().weight(1f).clipToBounds()) {
                 CompositionLocalProvider(
                     LocalPersistentHeroSelection provides submit,
                     LocalSnapVerticalRows provides true,
@@ -750,7 +756,50 @@ private fun PersistentHeroTrailerLayer(
 
 private val PersistentHeroMinHeight = 180.dp
 
-/** Shrinks the hero before it covers the first full poster row (labels included), down to a floor. */
+/** Measures the active first visible row's exact height so only one row shows, clamped to the bottom. */
+@Composable
+private fun rememberVisibleRowHeight(state: ScrollableState, fallback: Dp): Dp {
+    val density = LocalDensity.current
+    val measured by remember(state, density) {
+        derivedStateOf {
+            val heightPx = when (state) {
+                is LazyListState -> {
+                    val layout = state.layoutInfo
+                    val item = layout.visibleItemsInfo.firstOrNull { it.index >= state.firstVisibleItemIndex }
+                    item?.let { layout.beforeContentPadding + it.size }
+                }
+                is LazyGridState -> {
+                    val layout = state.layoutInfo
+                    val items = layout.visibleItemsInfo.filter { it.row >= 0 }
+                    val firstRow = items.minOfOrNull { it.row }
+                    if (firstRow != null) {
+                        val rowHeight = items.filter { it.row == firstRow }.maxOf { it.size.height }
+                        layout.beforeContentPadding + rowHeight
+                    } else {
+                        null
+                    }
+                }
+                else -> null
+            }
+            heightPx?.takeIf { it > 0 }?.let { with(density) { it.toDp() } }
+        }
+    }
+    var settledInitial by remember(state) { mutableStateOf<Dp?>(null) }
+    val target = measured ?: settledInitial ?: fallback
+    SideEffect {
+        if (settledInitial == null && measured != null) {
+            settledInitial = measured
+        }
+    }
+    val animated by animateDpAsState(
+        targetValue = target,
+        animationSpec = tween(HeroTransitionMs, easing = FastOutSlowInEasing),
+        label = "Persistent hero row height",
+    )
+    return if (settledInitial == null) fallback else animated
+}
+
+/** Sizes the hero to fill the space above a single poster row, down to a floor. */
 internal fun persistentHeroHeight(
     viewportHeight: Dp,
     topInset: Dp,
@@ -759,16 +808,16 @@ internal fun persistentHeroHeight(
     headerHeight: Dp = 0.dp,
 ): Dp {
     val available = (viewportHeight - topInset).coerceAtLeast(0.dp)
+    if (rowReserve > 0.dp) {
+        return (available - headerHeight - rowReserve).coerceAtLeast(PersistentHeroMinHeight)
+    }
     val fraction = if (hasHeader) 0.44f else 0.56f
-    val target = minOf(440.dp, available * fraction)
-    if (rowReserve <= 0.dp) return target
-    val fitted = (available - headerHeight - rowReserve).coerceAtLeast(PersistentHeroMinHeight)
-    return minOf(target, fitted)
+    return minOf(440.dp, available * fraction)
 }
 
-/** Height of one poster shelf: header, poster, title and year lines, plus glow/hover overdraw. */
+/** Height of one poster row: optional shelf header, poster, title and year lines, plus glow/hover overdraw. */
 @Composable
-internal fun persistentHeroRowReserve(): Dp {
+internal fun persistentHeroRowReserve(hasRowHeader: Boolean = true): Dp {
     val style = rememberPosterCardStyleUiState()
     val typography = MaterialTheme.typography
     val density = LocalDensity.current
@@ -784,8 +833,8 @@ internal fun persistentHeroRowReserve(): Dp {
             (if (style.hideYearEnabled) 0.dp else typography.labelSmall.lineHeight.toDp())
     }
     val overdraw = if (isDesktop && style.glowEnabled) PosterGlowOutset * 2 else NuvioTokens.Space.s8
-    val header = NuvioTokens.Space.s40 + NuvioTokens.Space.s8 + NuvioTokens.Space.s2
-    return header + posterHeight + labels + overdraw + NuvioTokens.Space.s12
+    val header = if (hasRowHeader) NuvioTokens.Space.s40 + NuvioTokens.Space.s8 + NuvioTokens.Space.s2 else 0.dp
+    return header + posterHeight + labels + overdraw + NuvioTokens.Space.s8
 }
 
 @Composable

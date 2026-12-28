@@ -2,6 +2,7 @@ package com.nuvio.app.core.ui
 
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -83,6 +84,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -705,8 +707,31 @@ private fun NuvioShelfSectionHeader(
     arrowScroll: SoftArrowScroll,
 ) {
     val tokens = MaterialTheme.nuvio
+    val snapVerticalRows = LocalSnapVerticalRows.current
+    var headerInView by remember { mutableStateOf(true) }
+    val buttonsVisible = !snapVerticalRows || headerInView
+    val buttonsAlpha by animateFloatAsState(
+        targetValue = if (buttonsVisible) 1f else 0f,
+        animationSpec = tween(150, easing = FastOutSlowInEasing),
+        label = "Shelf header buttons alpha",
+    )
     Column(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .then(
+                if (snapVerticalRows) {
+                    Modifier.onGloballyPositioned { coordinates ->
+                        val bounds = coordinates.boundsInWindow()
+                        val minVisibleHeight = coordinates.size.height * 0.8f
+                        headerInView = coordinates.isAttached &&
+                            bounds.width > 0f &&
+                            coordinates.size.height > 0 &&
+                            bounds.height >= minVisibleHeight
+                    }
+                } else {
+                    Modifier
+                }
+            ),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -727,31 +752,41 @@ private fun NuvioShelfSectionHeader(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (showRowNavigationControls) {
-                ShelfRowNavigationButton(
-                    state = state,
-                    arrowScroll = arrowScroll,
-                    direction = ShelfScrollDirection.Backward,
-                )
-                ShelfRowNavigationButton(
-                    state = state,
-                    arrowScroll = arrowScroll,
-                    direction = ShelfScrollDirection.Forward,
-                )
-            }
-            val viewAllPlaceholderModifier = if (onViewAllClick == null) {
-                if (showRowNavigationControls) Modifier.size(0.dp)
-                else Modifier
-                    .alpha(0f)
-                    .clearAndSetSemantics { }
-            } else {
-                Modifier
-            }
-            RemotePosterItem(null, Int.MAX_VALUE, PosterTargetRole.EndAction) {
-            NuvioViewAllPill(
-                onClick = onViewAllClick,
-                modifier = viewAllPlaceholderModifier,
-            )
+            Row(
+                modifier = Modifier
+                    .graphicsLayer { alpha = buttonsAlpha }
+                    .focusProperties { canFocus = buttonsVisible },
+                horizontalArrangement = Arrangement.spacedBy(tokens.spacing.controlGap),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (showRowNavigationControls) {
+                    ShelfRowNavigationButton(
+                        state = state,
+                        arrowScroll = arrowScroll,
+                        direction = ShelfScrollDirection.Backward,
+                        enabledOverride = buttonsVisible,
+                    )
+                    ShelfRowNavigationButton(
+                        state = state,
+                        arrowScroll = arrowScroll,
+                        direction = ShelfScrollDirection.Forward,
+                        enabledOverride = buttonsVisible,
+                    )
+                }
+                val viewAllPlaceholderModifier = if (onViewAllClick == null) {
+                    if (showRowNavigationControls) Modifier.size(0.dp)
+                    else Modifier
+                        .alpha(0f)
+                        .clearAndSetSemantics { }
+                } else {
+                    Modifier
+                }
+                RemotePosterItem(null, Int.MAX_VALUE, PosterTargetRole.EndAction) {
+                    NuvioViewAllPill(
+                        onClick = onViewAllClick.takeIf { buttonsVisible },
+                        modifier = viewAllPlaceholderModifier,
+                    )
+                }
             }
         }
     }
@@ -770,8 +805,9 @@ private fun ShelfRowNavigationButton(
     state: LazyListState,
     arrowScroll: SoftArrowScroll,
     direction: ShelfScrollDirection,
+    enabledOverride: Boolean = true,
 ) {
-    val enabled = when (direction) {
+    val enabled = enabledOverride && when (direction) {
         ShelfScrollDirection.Backward -> state.canScrollBackward
         ShelfScrollDirection.Forward -> state.canScrollForward
     }
