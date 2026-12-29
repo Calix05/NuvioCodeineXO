@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.nuvio.app.core.ui.nuvioVerticalScroll
 import androidx.compose.material.icons.Icons
@@ -34,11 +35,14 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import com.nuvio.app.features.autosync.AutoSyncPreferencesRepository
 import com.nuvio.app.features.autosync.AutoSyncStatusIndicator
 import com.nuvio.app.features.autosync.AutoSyncedChip
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -61,6 +66,7 @@ import nuvio.composeapp.generated.resources.compose_player_imported
 import nuvio.composeapp.generated.resources.compose_player_languages
 import nuvio.composeapp.generated.resources.compose_player_none
 import nuvio.composeapp.generated.resources.compose_player_style
+import nuvio.composeapp.generated.resources.compose_player_auto_sync
 import nuvio.composeapp.generated.resources.compose_player_subtitles
 import nuvio.composeapp.generated.resources.settings_playback_option_forced
 import nuvio.composeapp.generated.resources.subtitle_language_unknown
@@ -180,7 +186,11 @@ fun SubtitleModal(
         contentPadding = PaddingValues(start = 52.dp, end = 52.dp, top = 36.dp, bottom = 76.dp),
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val railMaxHeight = (maxHeight - 72.dp).coerceAtLeast(120.dp)
+            val railMaxHeight = (maxHeight - 96.dp).coerceAtLeast(120.dp)
+            val autoSyncEnabled by remember {
+                AutoSyncPreferencesRepository.ensureLoaded()
+                AutoSyncPreferencesRepository.preferredSubtitleAutoSyncOnStart
+            }.collectAsState()
 
             Column(
                 modifier = Modifier.align(Alignment.TopStart),
@@ -346,12 +356,38 @@ fun SubtitleModal(
                 }
             }
 
-            AutoSyncStatusIndicator(
-                subtitleUrl = effectiveSelectedAddonSubtitle?.url,
+            Column(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .offset(y = 40.dp),
-            )
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .toggleable(
+                            value = autoSyncEnabled,
+                            role = Role.Switch,
+                            onValueChange = AutoSyncPreferencesRepository::setPreferredSubtitleAutoSyncOnStart,
+                        )
+                        .padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(Res.string.compose_player_auto_sync),
+                        color = frostedGlassSecondaryContentColor(Color.White.copy(alpha = 0.85f)),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Switch(
+                        checked = autoSyncEnabled,
+                        onCheckedChange = null,
+                    )
+                }
+                AutoSyncStatusIndicator(
+                    subtitleUrl = effectiveSelectedAddonSubtitle?.url,
+                )
+            }
         }
     }
 }

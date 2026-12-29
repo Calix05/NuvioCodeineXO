@@ -1598,6 +1598,7 @@
 .player.ui-codeinexo #subtitleModal:not([data-codeine-tab="customization"]) .subtitle-options-rail {
   display: flex !important;
   flex-direction: column;
+  min-width: 0;
   min-height: 0;
   height: 100%;
 }
@@ -2298,9 +2299,52 @@
   background: var(--cx-chip-bg);
 }
 
-/* Auto-sync status: docked at the foot of the Languages rail (moved there by renderSubtitleSyncStatus),
+/* Auto-sync footer (toggle + status): docked at the foot of the Languages rail (moved there by renderSubtitleSyncStatus),
    so only the language list yields height and the subtitle track column stays full-height.
    Icon + title on the first row, the state label on its own full-width row, each kept to one line. */
+.player.ui-codeinexo #subtitleModal .subtitle-sync-footer {
+  position: static;
+  flex: 0 0 auto;
+  align-self: stretch;
+  min-width: 0;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+.player.ui-codeinexo #subtitleModal .subtitle-autosync-toggle-row {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 6px;
+  border-radius: var(--cx-card-radius);
+  background: var(--cx-card-bg);
+}
+.player.ui-codeinexo #subtitleModal .subtitle-autosync-toggle-label {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: break-word;
+  color: var(--theme-text-secondary, rgba(255, 255, 255, 0.86));
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 600;
+}
+.player.ui-codeinexo #subtitleModal .subtitle-autosync-toggle-row .filter-switch {
+  width: 36px;
+  height: 20px;
+}
+.player.ui-codeinexo #subtitleModal .subtitle-autosync-toggle-row .filter-switch-thumb {
+  width: 14px;
+  height: 14px;
+}
+.player.ui-codeinexo #subtitleModal .subtitle-autosync-toggle-row .filter-switch.is-checked .filter-switch-thumb {
+  transform: translateX(16px);
+}
 .player.ui-codeinexo #subtitleModal .subtitle-sync-status {
   position: static;
   flex: 0 0 auto;
@@ -2312,7 +2356,6 @@
   column-gap: 6px;
   row-gap: 2px;
   width: auto;
-  margin-top: 8px;
   padding: 8px 6px;
   border-radius: var(--cx-card-radius);
   background: var(--cx-card-bg);

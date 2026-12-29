@@ -498,6 +498,8 @@ data class PlayerControlsState(
     val badges: List<StreamBadge> = emptyList(),
     val chapterControls: PlayerChapterControls = PlayerChapterControls(),
     val autoSyncedLabel: String = "Auto synced",
+    val subtitleAutoSyncEnabled: Boolean = true,
+    val subtitleAutoSyncToggleLabel: String = "Auto Sync",
     val subtitleSyncState: String = "",
     val subtitleSyncStateLabel: String = "",
     val subtitleSyncStatusTitle: String = "Auto sync status",
