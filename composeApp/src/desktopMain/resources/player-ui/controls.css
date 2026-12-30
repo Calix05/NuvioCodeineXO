@@ -2849,14 +2849,40 @@ button:disabled {
   align-items: flex-start;
 }
 
-.player:not(.ui-codeinexo) .player-rail-modal.has-sync-status {
-  padding-bottom: max(clamp(64px, 11vh, 124px), var(--rail-bottom-clearance), 144px);
+.player:not(.ui-codeinexo) #subtitleModal.player-rail-modal {
+  padding-bottom: max(clamp(64px, 11vh, 124px), var(--rail-bottom-clearance), 132px);
 }
 
-.subtitle-sync-status {
+.player:not(.ui-codeinexo) .player-rail-modal.has-sync-status {
+  padding-bottom: max(clamp(64px, 11vh, 124px), var(--rail-bottom-clearance), 184px);
+}
+
+.subtitle-sync-footer {
   position: absolute;
   left: clamp(28px, 4vw, 52px);
   bottom: 72px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.subtitle-autosync-toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  pointer-events: auto;
+}
+
+.subtitle-autosync-toggle-label {
+  color: var(--theme-text-secondary);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+}
+
+.subtitle-sync-status {
+  position: static;
   display: flex;
   align-items: center;
   gap: 12px;

@@ -354,6 +354,7 @@ fun CatalogScreen(
                 loading = uiState.isLoading,
                 showInitialPreview = true,
                 initialPreview = initialHeroPreview.takeIf { uiState.isLoading },
+                hasRowHeader = false,
                 rowScrollState = gridState,
                 rowAnchors = { gridState.verticalRowAnchors() },
                 posterRows = mapOf(target to uiState.items),

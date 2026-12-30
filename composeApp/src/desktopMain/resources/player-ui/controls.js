@@ -193,6 +193,9 @@ const audioTrackList = document.getElementById("audioTrackList");
 const audioNightModeToggle = document.getElementById("audioNightModeToggle");
 const subtitleTrackList = document.getElementById("subtitleTrackList");
 const subtitlePanelTitle = document.getElementById("subtitlePanelTitle");
+const subtitleSyncFooter = document.getElementById("subtitleSyncFooter");
+const subtitleAutoSyncToggleLabel = document.getElementById("subtitleAutoSyncToggleLabel");
+const subtitleAutoSyncToggle = document.getElementById("subtitleAutoSyncToggle");
 const subtitleSyncStatus = document.getElementById("subtitleSyncStatus");
 const subtitleLanguageRailTitle = document.getElementById("subtitleLanguageRailTitle");
 const subtitleOptionsRailTitle = document.getElementById("subtitleOptionsRailTitle");
@@ -474,6 +477,8 @@ let state = {
   subtitleDelayLabel: "Subtitle Delay",
   resetLabel: "Reset",
   autoSyncLabel: "Auto Sync",
+  subtitleAutoSyncEnabled: true,
+  subtitleAutoSyncToggleLabel: "Auto Sync",
   reloadSmallLabel: "Reload",
   captureLineLabel: "Capture",
   selectAddonSubtitleFirstLabel: "Select an addon subtitle first",
@@ -3578,11 +3583,21 @@ const subtitleSyncStatusIcons = {
 };
 
 const renderSubtitleSyncStatus = () => {
-  // CodeineXO docks the status at the foot of the Languages rail (so the track column keeps its full height);
+  // CodeineXO docks the footer (toggle + status) at the foot of the Languages rail (so the track column keeps its full height);
   // the official UI keeps it on the modal layer.
   const codeine = root.classList.contains("ui-codeinexo");
   const syncStatusHost = codeine ? subtitleModal.querySelector(".subtitle-language-rail") : subtitleModal;
-  if (syncStatusHost && subtitleSyncStatus.parentElement !== syncStatusHost) syncStatusHost.appendChild(subtitleSyncStatus);
+  if (syncStatusHost && subtitleSyncFooter && subtitleSyncFooter.parentElement !== syncStatusHost) {
+    syncStatusHost.appendChild(subtitleSyncFooter);
+  }
+  const autoSyncEnabled = state.subtitleAutoSyncEnabled !== false;
+  if (subtitleAutoSyncToggleLabel) {
+    subtitleAutoSyncToggleLabel.textContent = state.subtitleAutoSyncToggleLabel || "Auto Sync";
+  }
+  if (subtitleAutoSyncToggle) {
+    subtitleAutoSyncToggle.classList.toggle("is-checked", autoSyncEnabled);
+    subtitleAutoSyncToggle.setAttribute("aria-checked", String(autoSyncEnabled));
+  }
   const syncState = state.subtitleSyncState || "";
   const titleText = state.subtitleSyncStatusTitle || "Auto sync status";
   const labelText = state.subtitleSyncStateLabel || "";
@@ -4766,6 +4781,8 @@ const getAspectModalSignature = () => JSON.stringify([
 const getSubtitlesModalSignature = () => {
   const style = state.subtitleStyle || {};
   return [
+    Boolean(state.subtitleAutoSyncEnabled !== false),
+    state.subtitleAutoSyncToggleLabel || "",
     state.subtitleSyncState || "",
     state.subtitleSyncStateLabel || "",
     Boolean(state.secondarySubtitleSupported),
@@ -6675,6 +6692,15 @@ autoSyncCapture.addEventListener("click", event => {
   event.stopPropagation();
   send("subtitleAutoSyncCapture", 0);
 });
+if (subtitleAutoSyncToggle) {
+  subtitleAutoSyncToggle.addEventListener("click", event => {
+    event.stopPropagation();
+    const next = !(state.subtitleAutoSyncEnabled !== false);
+    state.subtitleAutoSyncEnabled = next;
+    renderSubtitleSyncStatus();
+    send("subtitleAutoSyncToggle", next ? 1 : 0);
+  });
+}
 customSubtitleStyleToggle.addEventListener("click", event => {
   event.stopPropagation();
   if (pendingCustomSubtitleStyling !== null) return;

@@ -619,6 +619,10 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         top = desktopBackButtonTopPadding.value * edgeAppScale,
     )
     PlayerEdgeButtonGeometryStore.update(edgeButtonGeometry)
+    val subtitleAutoSyncEnabled by remember {
+        com.nuvio.app.features.autosync.AutoSyncPreferencesRepository.ensureLoaded()
+        com.nuvio.app.features.autosync.AutoSyncPreferencesRepository.preferredSubtitleAutoSyncOnStart
+    }.collectAsState()
     val playerControlsState = PlayerControlsState(
         chapterControls = PlayerChapterControls(
             chapters = controlChapters,
@@ -628,6 +632,8 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             chapterRemainingTemplate = stringResource(Res.string.compose_player_chapter_remaining, "{time}"),
         ),
         autoSyncedLabel = stringResource(Res.string.autosync_label_synced),
+        subtitleAutoSyncEnabled = subtitleAutoSyncEnabled,
+        subtitleAutoSyncToggleLabel = stringResource(Res.string.compose_player_auto_sync),
         playbackStatsMetadata = playbackStatsMetadata,
         subtitleSyncState = playerControlSubtitleSelection.syncState,
         subtitleSyncStateLabel = playerControlSubtitleSelection.syncStateLabel,
@@ -1883,6 +1889,11 @@ internal fun PlayerScreenRuntime.handlePlayerControlsEvent(rawType: String, valu
         "subtitleDelayReset" -> if (secondary) setSecondarySubtitleDelay(0, manualOverride = false) else setSubtitleDelay(0)
         "subtitleAutoSyncCapture" -> captureSubtitleAutoSyncTime(secondary)
         "subtitleAutoSyncReload" -> loadSubtitleAutoSyncCues(force = true, secondary = secondary)
+        "subtitleAutoSyncToggle" -> {
+            com.nuvio.app.features.autosync.AutoSyncPreferencesRepository.ensureLoaded()
+            com.nuvio.app.features.autosync.AutoSyncPreferencesRepository
+                .setPreferredSubtitleAutoSyncOnStart(value.toInt() == 1)
+        }
         "subtitleAutoSyncCue" -> {
             val cue = subtitleAutoSyncState(secondary).nearestCues().getOrNull(value.toInt()) ?: return true
             applySubtitleAutoSyncCue(cue, secondary)

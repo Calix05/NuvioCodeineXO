@@ -234,6 +234,7 @@ fun FolderDetailScreen(
                 },
                 loading = uiState.isLoading || uiState.selectedTab?.isLoading == true,
                 showInitialPreview = true,
+                hasRowHeader = !isGrid,
                 startInset = sidebarInset,
                 header = {
                     if (!useNativeNavigation) {
