@@ -1,6 +1,6 @@
 
 pkgname=nuviocodeinexo
-pkgver=6.2.2
+pkgver=6.2.3
 pkgrel=1
 pkgdesc="NuvioCodeineXO desktop application"
 arch=('x86_64')
